@@ -27,6 +27,7 @@ credit-risk-project/
 ├── README.md
 ├── Data/
 ├── Notebooks/        # analysis notebook(s)
+├── Figures/
 ├── Reports/          # the write-up (.md and .pdf)
 ```
 

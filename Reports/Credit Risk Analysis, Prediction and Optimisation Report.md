@@ -40,15 +40,15 @@ A cutoff (or cut-off score) is the threshold your decision rule uses to turn a m
 
 ## **3\. Problem and objective**
 
-## The task is to predict whether a loan is Good or Bad from the borrower and loan characteristics. The target is QUALITY\_OF\_LOAN, coded 0 for Good and 1 for Bad.
+The task is to predict whether a loan is Good or Bad from the borrower and loan characteristics. The target is QUALITY\_OF\_LOAN, coded 0 for Good and 1 for Bad.
 
-## The prediction supports one decision: whether to approve or reject an application. A loan is approved when its predicted probability of being bad is below a chosen cutoff.
+The prediction supports one decision: whether to approve or reject an application. A loan is approved when its predicted probability of being bad is below a chosen cutoff. 
 
-## The costs are lopsided, because a bad loan loses far more than a good loan earns. The cutoff should therefore be chosen by value, not by accuracy. I judged the models on three things: how well they rank risky loans above safe ones (ROC-AUC and PR-AUC), how accurate their probabilities (log loss and calibration), and the total value at a chosen cutoff.
+The costs are lopsided, because a bad loan loses far more than a good loan earns. The cutoff should therefore be chosen by value, not by accuracy. I judged the models on three things: how well they rank risky loans above safe ones (ROC-AUC and PR-AUC), how accurate their probabilities (log loss and calibration), and the total value at a chosen cutoff.  
 
 ## **4\. Data**
 
-## Train and validation have identical bad rates and appear to be a random split of one population. The test file was supplied separately and behaves very differently.
+Train and validation have identical bad rates and appear to be a random split of one population. The test file was supplied separately and behaves very differently.
 
 | Dataset | Loans | Bad loans | Bad rate |
 | :---: | :---: | :---: | :---: |
@@ -58,9 +58,9 @@ A cutoff (or cut-off score) is the threshold your decision rule uses to turn a m
 
 Table 1: Good and Bad loan split across sets
 
-## The numeric features are INVESTMENT\_TOTAL, ACCCURRENTBALANCE, INSTALL\_SIZE and DUE\_PAYMENT. The remaining features are categorical or binary: REPAY\_MODE (N or I), COMPENSATION\_CHARGED (N or Y), GENDERand CLIENT\_TYPE (urban, rural, semi-urban). The meaning of the REPAY\_MODE values N and I was not documented, so I did not rely on a particular interpretation.
+The numeric features are INVESTMENT\_TOTAL, ACCCURRENTBALANCE, INSTALL\_SIZE and DUE\_PAYMENT. The remaining features are categorical or binary: REPAY\_MODE (N or I), COMPENSATION\_CHARGED (N or Y), GENDERand CLIENT\_TYPE (urban, rural, semi-urban). The meaning of the REPAY\_MODE values N and I was not documented, so I did not rely on a particular interpretation.
 
-## Boxplots on a log1p scale showed that the numeric columns are strongly right-skewed, which motivated clipping and, for the linear model, scaling. Because only 11% of training loans are bad, plain accuracy would be misleading, so the evaluation uses ranking and probability metrics instead.
+Boxplots on a log1p scale showed that the numeric columns are strongly right-skewed, which motivated clipping and, for the linear model, scaling. Because only 11% of training loans are bad, plain accuracy would be misleading, so the evaluation uses ranking and probability metrics instead.
 
 ![][image1]  
 Figure 1: Numerical Feature Boxplots
@@ -70,48 +70,42 @@ Figure2: Correlation Matrix
 
 ## **5\. Data cleaning and preparation**
 
-## 
-
 ## **Label issues**
+The test file contains two labels that never appear in training: SS (1 loan) and DF (4 loans). I treated both as bad, on the assumption that they stand for substandard and doubtful loans. This is an assumption the data did not confirm, and it affects only these 5 test loans.An early version of the label mapping turned any unrecognised value into a missing value and then dropped it. That silently removed the 5 SS and DF loans from the test labels while leaving them in the features, which caused a length mismatch (4,310 against 4,305). I replaced it with a helper that strips and upper-cases the text, maps G to 0 and B, SS and DF to 1, and raises an error on any value it cannot map, so rows can no longer disappear.
 
-## The test file contains two labels that never appear in training: SS (1 loan) and DF (4 loans). I treated both as bad, on the assumption that they stand for substandard and doubtful loans. This is an assumption the data did not confirm, and it affects only these 5 test loans.An early version of the label mapping turned any unrecognised value into a missing value and then dropped it. That silently removed the 5 SS and DF loans from the test labels while leaving them in the features, which caused a length mismatch (4,310 against 4,305). I replaced it with a helper that strips and upper-cases the text, maps G to 0 and B, SS and DF to 1, and raises an error on any value it cannot map, so rows can no longer disappear.
+**Outliers and scaling.**
 
-## **Outliers and scaling.**
-
-## The numeric columns (INVESTMENT\_TOTAL, ACCCURRENTBALANCE, INSTALL\_SIZE, DUE\_PAYMENT) were clipped at the 1st and 99th percentiles, with the limits learned from the training data only. For the logistic regression I also standard-scaled them. XGBoost used the clipped data without scaling, because tree models do not depend on the scale of a feature.
+The numeric columns (INVESTMENT\_TOTAL, ACCCURRENTBALANCE, INSTALL\_SIZE, DUE\_PAYMENT) were clipped at the 1st and 99th percentiles, with the limits learned from the training data only. For the logistic regression I also standard-scaled them. XGBoost used the clipped data without scaling, because tree models do not depend on the scale of a feature.
 
 ## **Encoding**
 
-## Binary columns were encoded as 0/1 and the area type was one-hot encoded. The test columns were aligned to the training columns so the model saw the same features in the same order.
+Binary columns were encoded as 0/1 and the area type was one-hot encoded. The test columns were aligned to the training columns so the model saw the same features in the same order.
 
-## **Leakage Control**
-
-## Clipping limits, scalers and encoders were fitted on the training data only, then applied unchanged to validation and test. Before every evaluation I checked that the features, labels and predictions had the same number of rows.
+**Leakage Control**
+Clipping limits, scalers and encoders were fitted on the training data only, then applied unchanged to validation and test. Before every evaluation I checked that the features, labels and predictions had the same number of rows.
 
 ## **6\. Methodology**
+I compared logistic regression, a transparent baseline, with XGBoost, which can capture non-linear effects and interactions between features.  
 
-## I compared logistic regression, a transparent baseline, with XGBoost, which can capture non-linear effects and interactions between features.
+**Tuning and validation.** 
+Hyperparameters were tuned on the training data with stratified 5-fold cross-validation, which keeps the share of bad loans the same in every fold. For logistic regression I searched the regularisation strength C over a grid. For XGBoost I used a randomised search over 40 candidate settings (200 fits in total) covering tree depth, learning rate, number of trees, minimum child weight, subsampling and regularisation, scored on average precision. XGBoost also used a class weight (scale\_pos\_weight) to account for the imbalance, which pushes its predicted probabilities upwards.
 
-## **Tuning and validation.** 
+**Metrics**. 
 
-## Hyperparameters were tuned on the training data with stratified 5-fold cross-validation, which keeps the share of bad loans the same in every fold. For logistic regression I searched the regularisation strength C over a grid. For XGBoost I used a randomised search over 40 candidate settings (200 fits in total) covering tree depth, learning rate, number of trees, minimum child weight, subsampling and regularisation, scored on average precision. XGBoost also used a class weight (scale\_pos\_weight) to account for the imbalance, which pushes its predicted probabilities upwards.
+ROC-AUC is the chance that a random bad loan receives a higher risk score than a random good one (0.5 is chance, 1.0 is perfect). PR-AUC, or average precision, measures how well the model finds the rare bad class, and its baseline is the share of bad loans. Log loss penalises confident wrong probabilities heavily. Calibration compares predicted risk with the bad rate actually observed. Confidence intervals come from a bootstrap: I resampled the test set 2,000 times, recomputed the metric each time, and took the 2.5th and 97.5th percentiles as the 95% interval.
 
-## **Metrics**. 
+**Choosing the cutoff**. 
 
-## ROC-AUC is the chance that a random bad loan receives a higher risk score than a random good one (0.5 is chance, 1.0 is perfect). PR-AUC, or average precision, measures how well the model finds the rare bad class, and its baseline is the share of bad loans. Log loss penalises confident wrong probabilities heavily. Calibration compares predicted risk with the bad rate actually observed. Confidence intervals come from a bootstrap: I resampled the test set 2,000 times, recomputed the metric each time, and took the 2.5th and 97.5th percentiles as the 95% interval.
-
-## **Choosing the cutoff**. 
-
-## Approving a good loan earns 1, approving a bad loan costs 5 in the base case, and rejecting earns 0\. I tried many cutoffs on the validation set, kept the one with the highest total value, and applied it once to the test file.
+ Approving a good loan earns 1, approving a bad loan costs 5 in the base case, and rejecting earns 0\. I tried many cutoffs on the validation set, kept the one with the highest total value, and applied it once to the test file.
 
 ## **7\. Model results**
 
-## XGBoost is clearly better than logistic regression: its cross-validated AUC is 0.157 higher, more than ten times the fold-to-fold variation of either model.
+XGBoost is clearly better than logistic regression: its cross-validated AUC is 0.157 higher, more than ten times the fold-to-fold variation of either model.
 
 ![][image3]  
 Figure 3: Train and Validation Results Metrics
 
-## The first logistic regression scored 0.495, no better than chance, because the numeric features had not been scaled. After scaling it rose to 0.66. XGBoost does not need scaling, which is why it scored 0.82 on the same data. The gap most likely reflects non-linear effects and interactions that a straight-line model cannot represent. For example, ACCCURRENTBALANCE predicts the target very weakly on its own (single-feature AUC 0.506) yet is the feature XGBoost depends on most, so it must work in combination with other columns.
+The first logistic regression scored 0.495, no better than chance, because the numeric features had not been scaled. After scaling it rose to 0.66. XGBoost does not need scaling, which is why it scored 0.82 on the same data. The gap most likely reflects non-linear effects and interactions that a straight-line model cannot represent. For example, ACCCURRENTBALANCE predicts the target very weakly on its own (single-feature AUC 0.506) yet is the feature XGBoost depends on most, so it must work in combination with other columns.
 
 ![][image4]  
 Figure 4: Logistic Regression and XGB Results Metrics
@@ -119,69 +113,69 @@ Figure 4: Logistic Regression and XGB Results Metrics
 ![][image5]  
 Figure 5: Train and Validation ROC Curve and Precision Recall Graph
 
-## **8\. What drives the predictions**
+**8\. What drives the predictions**
 
-## No single feature dominates the model, and none predicts the target on its own, which argues against an obvious leak. Gain share is the part of the model's improvement that came from a feature. Permutation importance is the AUC lost when the feature is shuffled. Single-feature AUC is the AUC when predicting from that feature alone, where 0.5 means no power.
+No single feature dominates the model, and none predicts the target on its own, which argues against an obvious leak. Gain share is the part of the model's improvement that came from a feature. Permutation importance is the AUC lost when the feature is shuffled. Single-feature AUC is the AUC when predicting from that feature alone, where 0.5 means no power.
 
-## INVESTMENT\_TOTAL (permutation importance 0.050) and DUE\_PAYMENT (0.023) also contribute. ACCCURRENTBALANCE is the most important feature by permutation importance but nearly useless alone, so its value comes from combinations with other columns, probably INSTALL\_SIZE, DUE\_PAYMENT or INVESTMENT\_TOTAL.
+INVESTMENT\_TOTAL (permutation importance 0.050) and DUE\_PAYMENT (0.023) also contribute. ACCCURRENTBALANCE is the most important feature by permutation importance but nearly useless alone, so its value comes from combinations with other columns, probably INSTALL\_SIZE, DUE\_PAYMENT or INVESTMENT\_TOTAL.
 
-## As a leakage check, I removed COMPENSATION\_CHARGED, the feature that ranked highest on several measures. Cross-validated AUC fell from 0.818 to 0.788, a real but moderate drop, so the model does not rely on it for most of its performance.
+As a leakage check, I removed COMPENSATION\_CHARGED, the feature that ranked highest on several measures. Cross-validated AUC fell from 0.818 to 0.788, a real but moderate drop, so the model does not rely on it for most of its performance.
 
-## This check can only catch leaks that stand out. I could not confirm when COMPENSATION\_CHARGED, ACCCURRENTBALANCE and DUE\_PAYMENT are recorded. If any of them is only known after a loan is approved, the performance figures are optimistic.
+This check can only catch leaks that stand out. I could not confirm when COMPENSATION\_CHARGED, ACCCURRENTBALANCE and DUE\_PAYMENT are recorded. If any of them is only known after a loan is approved, the performance figures are optimistic.
 
 ## **9\. Approval cutoff and business impact**
 
-## On the supplied test file, rejecting loans with this model did not beat approving everyone at any realistic cost ratio I tested.
+On the supplied test file, rejecting loans with this model did not beat approving everyone at any realistic cost ratio I tested.
 
-## In the value model, approving a good loan earns 1, approving a bad loan costs 5 in the base case, and rejecting a loan earns 0\. A loan is only worth rejecting when its true default risk exceeds profit divided by profit plus loss, which is about 17% at a 5:1 ratio. The cutoff was chosen on the validation set and applied once to the test file.
+In the value model, approving a good loan earns 1, approving a bad loan costs 5 in the base case, and rejecting a loan earns 0\. A loan is only worth rejecting when its true default risk exceeds profit divided by profit plus loss, which is about 17% at a 5:1 ratio. The cutoff was chosen on the validation set and applied once to the test file.
 
-## The reason is the low default rate. The model rejected about 350 loans, catching 7 of the 24 bad ones (random rejection of the same share would catch about 2\) but also turning away 341 good loans. At a 5:1 ratio the 7 bad loans save 35, while the 341 good loans cost 341\.
+The reason is the low default rate. The model rejected about 350 loans, catching 7 of the 24 bad ones (random rejection of the same share would catch about 2\) but also turning away 341 good loans. At a 5:1 ratio the 7 bad loans save 35, while the 341 good loans cost 341\.
 
-## The model only overtook approving everyone at a ratio of about 500, where the average loan itself loses money. At ratios of 100 and above the best cutoff sat at 0.01, the lowest value in the search grid, so a finer grid is needed before those rows are relied on.
+The model only overtook approving everyone at a ratio of about 500, where the average loan itself loses money. At ratios of 100 and above the best cutoff sat at 0.01, the lowest value in the search grid, so a finer grid is needed before those rows are relied on.
 
-## The model may still be useful for ranking risk, for example to set prices or credit limits or to send loans for manual review, rather than as a hard approve or reject filter. This analysis used the test file's 0.56% default rate. At the 11% rate of the training population, rejection may pay off at lower cost ratios, and I did not evaluate that.
+The model may still be useful for ranking risk, for example to set prices or credit limits or to send loans for manual review, rather than as a hard approve or reject filter. This analysis used the test file's 0.56% default rate. At the 11% rate of the training population, rejection may pay off at lower cost ratios, and I did not evaluate that.
 
-## **10\. Performance on the separate test file**
+##  **10\. Performance on the separate test file**
 
-## On the separately supplied test file the model's ROC-AUC was 0.59, with a 95% bootstrap interval of 0.44 to 0.74, against 0.82 on validation. The interval includes 0.5, so the data cannot rule out no skill, and even its upper end is below the validation figure.
+On the separately supplied test file the model's ROC-AUC was 0.59, with a 95% bootstrap interval of 0.44 to 0.74, against 0.82 on validation. The interval includes 0.5, so the data cannot rule out no skill, and even its upper end is below the validation figure.
 
-## The file has 4,310 loans, of which only 24 are bad-type (0.56%, against 11.1% in train and validation), and it uses a finer label scheme (SS and DF as well as G and B). Two explanations are plausible: the loans may be too recent to have defaulted yet, or the file may come from a different portfolio. I could not tell which.
+The file has 4,310 loans, of which only 24 are bad-type (0.56%, against 11.1% in train and validation), and it uses a finer label scheme (SS and DF as well as G and B). Two explanations are plausible: the loans may be too recent to have defaulted yet, or the file may come from a different portfolio. I could not tell which.
 
-## The model does catch some bad loans. At its cutoff it rejected 7 of the 24, about 3.5 times what random rejection of the same share would catch. But in an earlier decile lift table, bad loans were not concentrated in the highest-risk bands, so the ranking on this file is weak.
+The model does catch some bad loans. At its cutoff it rejected 7 of the 24, about 3.5 times what random rejection of the same share would catch. But in an earlier decile lift table, bad loans were not concentrated in the highest-risk bands, so the ranking on this file is weak.
 
-## With only 24 bad loans, every figure for this file is uncertain, and I would treat it as an out-of-population check, not as the headline measure of the model.
+With only 24 bad loans, every figure for this file is uncertain, and I would treat it as an out-of-population check, not as the headline measure of the model.
 
 ## **11\. Limitations**
 
-* ## Population shift. The test file has a bad rate of 0.56% against 11.1% in training and uses a finer label scheme, so the model could not be validated on a population like the one it was trained on.
+* Population shift. The test file has a bad rate of 0.56% against 11.1% in training and uses a finer label scheme, so the model could not be validated on a population like the one it was trained on.
 
-* ## Few bad loans. The test file has only 24 bad-type loans, so its confidence intervals are wide (AUC 0.44 to 0.74) and small differences in value are noise.
+* Few bad loans. The test file has only 24 bad-type loans, so its confidence intervals are wide (AUC 0.44 to 0.74) and small differences in value are noise.
 
-* ## Label assumption. SS and DF were treated as bad without confirmation. This affects 5 test loans only.
+* Label assumption. SS and DF were treated as bad without confirmation. This affects 5 test loans only.
 
-* ## Cost assumptions. The profit of 1 and loss of 5 are illustrative, and the best cutoff depends heavily on the ratio, which is why the sensitivity table matters.
+* Cost assumptions. The profit of 1 and loss of 5 are illustrative, and the best cutoff depends heavily on the ratio, which is why the sensitivity table matters.
 
-* ## Feature timing. I could not confirm when COMPENSATION\_CHARGED, ACCCURRENTBALANCE and DUE\_PAYMENT are recorded. If any is only known after approval, the results are optimistic.
+* Feature timing. I could not confirm when COMPENSATION\_CHARGED, ACCCURRENTBALANCE and DUE\_PAYMENT are recorded. If any is only known after approval, the results are optimistic.
 
-* ## Selection bias. Outcomes are only observed for loans that were approved in the past, so rejected applicants are missing from the data.
+* Selection bias. Outcomes are only observed for loans that were approved in the past, so rejected applicants are missing from the data.
 
-* ## Reused validation set. The cutoff was chosen on the validation set, so the value measured there is slightly optimistic.
+* Reused validation set. The cutoff was chosen on the validation set, so the value measured there is slightly optimistic.
 
-* ## Work not completed. I did not build an internal hold-out from the labelled data, evaluate the cutoff at 11% bad rate, and used a coarse cutoff grid at high cost ratios.
+* Work not completed. I did not build an internal hold-out from the labelled data, evaluate the cutoff at 11% bad rate, and used a coarse cutoff grid at high cost ratios.
 
 ## **12\. Conclusions and recommendations**
 
-## The model ranks risk well on loans like those it was trained on (AUC about 0.82, against 0.66 for logistic regression). On the supplied test file it did not clearly generalise, and as a hard approve or reject filter it did not beat approving everyone at the cost ratios tested. I recommend using it for risk ranking until it has been validated on a population comparable to the one it was built on.
+The model ranks risk well on loans like those it was trained on (AUC about 0.82, against 0.66 for logistic regression). On the supplied test file it did not clearly generalise, and as a hard approve or reject filter it did not beat approving everyone at the cost ratios tested. I recommend using it for risk ranking until it has been validated on a population comparable to the one it was built on.
 
 ## **Next steps, in order of value:**
 
-1. ## Build a stratified internal hold-out from the roughly 37,400 labelled loans and report performance there as the headline result.
+1. Build a stratified internal hold-out from the roughly 37,400 labelled loans and report performance there as the headline result.
 
-2. ## Redo the cutoff analysis at the 11% bad rate with a finer cutoff grid, using a cost ratio estimated from actual loan amounts.
+2. Redo the cutoff analysis at the 11% bad rate with a finer cutoff grid, using a cost ratio estimated from actual loan amounts.
 
-3. ## Confirm when each feature is recorded and re-run without any that are only known after approval.
+3. Confirm when each feature is recorded and re-run without any that are only known after approval.
 
-4. ## Try ratio features such as balance relative to instalment, and calibrate the final probabilities.
+4. Try ratio features such as balance relative to instalment, and calibrate the final probabilities.
 
 **References** 
 
