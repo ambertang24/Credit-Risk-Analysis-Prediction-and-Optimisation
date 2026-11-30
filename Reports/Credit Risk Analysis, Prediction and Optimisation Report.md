@@ -62,7 +62,7 @@ The numeric features are INVESTMENT\_TOTAL, ACCCURRENTBALANCE, INSTALL\_SIZE and
 
 Boxplots on a log1p scale showed that the numeric columns are strongly right-skewed, which motivated clipping and, for the linear model, scaling. Because only 11% of training loans are bad, plain accuracy would be misleading, so the evaluation uses ranking and probability metrics instead.
 
-![Numerical Feature Boxplot](../Figures/numerical feature boxplots.png) 
+![Numerical Feature Boxplot](../Figures/numerical%20feature%20boxplots.png) 
 Figure 1: Numerical Feature Boxplots
 
 ![Correlation Matrix](../Figures/corrmatrix.png)
@@ -107,10 +107,10 @@ Figure 3: Train and Validation Results Metrics
 
 The first logistic regression scored 0.495, no better than chance, because the numeric features had not been scaled. After scaling it rose to 0.66. XGBoost does not need scaling, which is why it scored 0.82 on the same data. The gap most likely reflects non-linear effects and interactions that a straight-line model cannot represent. For example, ACCCURRENTBALANCE predicts the target very weakly on its own (single-feature AUC 0.506) yet is the feature XGBoost depends on most, so it must work in combination with other columns.
 
-![](../Figures/log xgb metrics results.png)  
+![](../Figures/log%20xgb%20metrics%20results.png)  
 Figure 4: Logistic Regression and XGB Results Metrics
 
-![](../Figures/train val roc curve and precision recall graph.png)  
+![](../Figures/train%20val%20roc%20curve%20and%20precision%20recall%20graph.png)  
 Figure 5: Train and Validation ROC Curve and Precision Recall Graph
 
 **8\. What drives the predictions**
