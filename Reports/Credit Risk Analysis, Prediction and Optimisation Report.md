@@ -102,7 +102,7 @@ ROC-AUC is the chance that a random bad loan receives a higher risk score than a
 
 XGBoost is clearly better than logistic regression: its cross-validated AUC is 0.157 higher, more than ten times the fold-to-fold variation of either model.
 
-![](../Figures/train val metrics.png)  
+![](../Figures/train%20val%20metrics.png)  
 Figure 3: Train and Validation Results Metrics
 
 The first logistic regression scored 0.495, no better than chance, because the numeric features had not been scaled. After scaling it rose to 0.66. XGBoost does not need scaling, which is why it scored 0.82 on the same data. The gap most likely reflects non-linear effects and interactions that a straight-line model cannot represent. For example, ACCCURRENTBALANCE predicts the target very weakly on its own (single-feature AUC 0.506) yet is the feature XGBoost depends on most, so it must work in combination with other columns.
