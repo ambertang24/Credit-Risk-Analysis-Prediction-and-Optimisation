@@ -6,7 +6,7 @@ A project that predicts whether a loan will be Good or Bad and tests whether a r
 
 | Model | Cross-validated ROC-AUC | Validation ROC-AUC |
 | --- | --- | --- |
-| Logistic regression (scaled) | 0.66 | [fill in] |
+| Logistic regression (scaled) | 0.66 | 0.66 |
 | XGBoost (tuned) | 0.82 | 0.82 |
 
 - XGBoost ranks risky loans well on the population it was trained on (about 37,400 labelled loans, 11.1% bad).
