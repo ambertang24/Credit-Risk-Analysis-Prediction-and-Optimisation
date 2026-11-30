@@ -175,9 +175,10 @@ The model ranks risk well on loans like those it was trained on (AUC about 0.82,
 
 3. Confirm when each feature is recorded and re-run without any that are only known after approval.
 
-4. Try ratio features such as balance relative to instalment, and calibrate the final probabilities.
+4. Try ratio features such as balance relative to instalment, and calibrate the final probabilities.  
 
-**References** 
+
+## **References** 
 
 \[1\] European Parliament and Council of the European Union (2013) *Regulation (EU) No 575/2013 of the European Parliament and of the Council of 26 June 2013 on prudential requirements for credit institutions and investment firms and amending Regulation (EU) No 648/2012*, Article 178: Default of an obligor. Available at: [https\://www\.legislation.gov.uk/eur/2013/575/article/178/data.pdf](https://www.legislation.gov.uk/eur/2013/575/article/178/data.pdf) (Accessed: 30 November 2026).
 
